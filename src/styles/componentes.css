@@ -1,0 +1,52 @@
+/* Componentes e utilitários da interface. */
+.hidden {
+  display: none !important;
+}
+
+.notificacao {
+  background: #172554;
+  border-radius: 0.5rem;
+  bottom: 1rem;
+  color: #fff;
+  left: 50%;
+  max-width: min(90vw, 32rem);
+  opacity: 0;
+  padding: 0.8rem 1rem;
+  pointer-events: none;
+  position: fixed;
+  transform: translate(-50%, 1rem);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 20;
+}
+
+.notificacao.visivel {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.spinner {
+  animation: ppv-spin 0.8s linear infinite;
+  border: 3px solid #bfdbfe;
+  border-radius: 50%;
+  border-top-color: #1d4ed8;
+  display: inline-block;
+  flex: none;
+  height: 1.5rem;
+  width: 1.5rem;
+}
+
+@keyframes ppv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.5s;
+  }
+
+  .notificacao {
+    transition: none;
+  }
+}

@@ -1,0 +1,94 @@
+.cv-sheet {
+  --escala: 1;
+  /* Espaçamento extra distribuído pelo ajuste A4 quando sobra espaço na folha. */
+  --respiro: 0px;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  padding: 12mm;
+  margin: 2rem auto;
+  overflow: hidden;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: calc(11px * var(--escala));
+  line-height: 1.34;
+}
+
+.cv-header {
+  border-bottom: 2px solid #1d4ed8;
+  margin-bottom: calc(1em + var(--respiro) * 0.5);
+  padding-bottom: 0.65em;
+}
+
+.cv-header h1 {
+  color: #123b72;
+  font-size: 2em;
+  line-height: 1.1;
+  margin: 0 0 0.2em;
+}
+
+.cv-contact {
+  color: #404040;
+  font-size: 1em;
+  margin: 0;
+}
+
+.cv-section {
+  margin: 0 0 calc(0.9em + var(--respiro));
+  break-inside: avoid;
+}
+
+.cv-section h2 {
+  border-bottom: 1px solid #cbd5e1;
+  color: #123b72;
+  font-size: 1.12em;
+  margin: 0 0 calc(0.35em + var(--respiro) * 0.2);
+  padding-bottom: 0.12em;
+  text-transform: uppercase;
+}
+
+.cv-section p {
+  margin: calc(0.2em + var(--respiro) * 0.15) 0;
+}
+
+.cv-section ul {
+  margin: calc(0.2em + var(--respiro) * 0.15) 0 0;
+  padding-left: 1.25em;
+}
+
+.cv-section li {
+  margin: 0 0 calc(0.16em + var(--respiro) * 0.25);
+}
+
+.cv-experience {
+  margin: 0 0 calc(0.55em + var(--respiro) * 0.5);
+  break-inside: avoid;
+}
+
+.cv-experience h3 {
+  display: inline;
+  font-size: 1em;
+  margin: 0;
+}
+
+.cv-period {
+  color: #525252;
+  display: inline;
+  font-size: 0.92em;
+  margin-left: 0.4em !important;
+}
+
+.cv-course .cv-period {
+  margin-left: 0 !important;
+}
+
+@media screen and (max-width: 720px) {
+  .cv-sheet {
+    width: 100%;
+    height: auto;
+    min-height: 297mm;
+    padding: 10mm;
+  }
+}
