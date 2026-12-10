@@ -4,6 +4,8 @@ import { CanceladoError, gerarCurriculo, type ErroGeracao } from '@/lib/gemini';
 import { identificadorDaRequisicao, permitir } from '@/lib/limite';
 import type { EventoGeracao } from '@/lib/types';
 
+export const maxDuration = 60;
+
 const MAXIMO_BYTES = 64 * 1024;
 const codificador = new TextEncoder();
 
