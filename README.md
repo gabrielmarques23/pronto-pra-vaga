@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo-pronto-pra-vaga.png" alt="Logo do Pronto pra Vaga" width="160">
+  <img src="public/logos/logo-pv-noBg.png" alt="Logo do Pronto pra Vaga" width="200">
 </p>
 
 
