@@ -1,9 +1,9 @@
 # 📄 Pronto pra Vaga
 
-> O cidadão preenche os dados profissionais e recebe um currículo objetivo, pronto em uma página A4 para imprimir, salvar em PDF ou copiar como texto.
+> Ferramenta de apoio ao atendimento municipal para elaborar currículos junto aos munícipes. O atendente registra as informações, revisa o conteúdo com a pessoa atendida e entrega o currículo para impressão, salvamento em PDF ou cópia como texto.
 
 ![Next JS](https://img.shields.io/badge/Next-%23000.svg?style=for-the-badge&logo=next.js&logoColor=white)
-![React Native](https://img.shields.io/badge/react_native-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
+![React](https://img.shields.io/badge/React-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
 ![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/google%20gemini-%238E75B2.svg?style=for-the-badge&logo=google%20gemini&logoColor=white)
 ![ESLint](https://img.shields.io/badge/ESLint-%234B3263.svg?style=for-the-badge&logo=eslint&logoColor=white)
@@ -14,6 +14,7 @@
 
 [Visão rápida](#-visão-rápida) <br>
 [Descrição](#-descrição) <br>
+[Uso no atendimento](#uso-no-atendimento) <br>
 [Arquitetura](#-arquitetura) <br>
 [Governança](#-governança) <br>
 [Regras de negócio](#-regras-de-negócio) <br>
@@ -31,6 +32,7 @@
 
 | Quero... | Vá para |
 |---|---|
+| Realizar um atendimento | [Uso no atendimento](#uso-no-atendimento) |
 | Entender o que o app faz | [Descrição](#-descrição) |
 | Rodar na minha máquina | [Instalação](#-instalação) |
 | Saber onde a chave do Gemini fica | [Variáveis de ambiente](#-variáveis-de-ambiente) |
@@ -40,31 +42,55 @@
 
 ## 📋 Descrição
 
-Quem está procurando emprego costuma ter a experiência na cabeça e não conseguir
-colocá-la no papel em formato de currículo. O Pronto pra Vaga resolve isso: o
-serviço de RH, o CRAS ou a própria pessoa preenchem um formulário curto — nome,
-contato, objetivo, experiências, cursos, habilidades — e recebem um currículo
-objetivo, diagramado em uma página A4, pronto para imprimir ou salvar em PDF.
+O Pronto pra Vaga apoia os atendentes municipais na elaboração de currículos
+para munícipes que procuram emprego e precisam de ajuda para organizar suas
+informações profissionais.
 
-O app não tem cadastro, não tem login e não guarda currículo em servidor. O que
-existe é o formulário e, depois de gerado, o currículo na tela. O rascunho fica
-no navegador da pessoa (`localStorage`) e volta se ela recarregar a página.
+Durante o atendimento, o profissional conversa com o munícipe e preenche nome,
+contato, vaga pretendida, experiências, habilidades, escolaridade e cursos.
+A inteligência artificial organiza essas informações em um currículo objetivo,
+que deve ser revisado pelo atendente junto à pessoa atendida antes da entrega.
 
-Este projeto é a reescrita em Next.js do
+O uso principal é assistido: o atendente opera a ferramenta e o munícipe fornece
+e confirma as informações. O aplicativo não foi concebido prioritariamente
+para autosserviço ou geração pública em grande volume.
+
+O app não possui cadastro, login ou banco de dados. O rascunho fica salvo no
+navegador do posto de atendimento (`localStorage`) e pode ser recuperado ao
+recarregar a página. O currículo gerado e as respostas de refinamento ficam
+apenas na memória da página.
+
+Este projeto é uma reescrita em Next.js do
 [prontoPraVaga](https://github.com/Prefeitura-de-Boituva/prontoPraVaga) original,
-que era HTML, CSS e JavaScript puros. A finalidade e as telas são as mesmas; a
-mudança de fundo é **quem fornece a chave do Gemini**. No app antigo, cada
-cidadão precisava colar a própria chave no navegador. Agora a chave é da
-Prefeitura, fica no servidor, e o navegador só conhece a rota
-`POST /api/generate`.
+feito em HTML, CSS e JavaScript. A versão atual centraliza a chave do Gemini no
+servidor e apresenta uma interface reorganizada para preenchimento, revisão e
+entrega do currículo.
 
-> [!TIP]
-> Não existe mais campo de chave, nem botão "Testar chave" ou "Lembrar chave".
-> Se a geração falhar por falta de configuração, a mensagem na tela orienta
-> avisar a equipe responsável pelo site — não é algo que o cidadão possa
-> corrigir sozinho.
+A chave é configurada pela equipe responsável pela aplicação. Nem o atendente
+nem o munícipe precisam informar uma chave no formulário. O navegador envia
+as solicitações para `POST /api/generate`.
 
-**Fluxo:** preencher o formulário → validar datas → `POST /api/generate` → acompanhar qual modelo está sendo tentado → rever o currículo em A4 → responder as perguntas de refinamento (opcional) → imprimir, salvar em PDF ou copiar.
+> [!NOTE]
+> O uso pretendido no atendimento não constitui uma restrição técnica de acesso.
+> Atualmente, o aplicativo não possui autenticação nem controle por atendente.
+
+### Uso no atendimento
+
+1. Converse com o munícipe e registre as informações profissionais fornecidas.
+2. Confira os dados de contato, a vaga pretendida e as datas.
+3. Clique em **Criar meu currículo** e aguarde a geração.
+4. Revise o conteúdo junto ao munícipe, corrigindo informações antes da entrega.
+5. Se necessário, responda às perguntas de refinamento e gere uma nova versão.
+6. Use **Imprimir / Salvar em PDF** ou **Copiar como texto** para entregar o currículo.
+7. Após concluir a entrega, use **Limpar dados salvos** antes de iniciar o próximo atendimento.
+
+O app tenta ajustar o conteúdo a uma página A4. Quando isso não é possível,
+permite a impressão em mais páginas para evitar cortes.
+
+> [!IMPORTANT]
+> Em computadores compartilhados, confirme que os dados do atendimento anterior
+> foram removidos antes de atender outra pessoa. A limpeza do aplicativo não
+> apaga PDFs baixados, textos copiados ou arquivos salvos fora dele.
 
 ## 🏗️ Arquitetura
 
@@ -92,7 +118,9 @@ pronto-pra-vaga/
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx          # monta o aplicativo
-│   │   ├── layout.tsx        # lang pt-BR, metadados, importação dos 4 CSS
+│   │   ├── layout.tsx        # lang pt-BR, metadados, importação dos 4
+│   │   ├── favicon.ico       # ícone da guia do navegador
+CSS
 │   │   └── api/generate/     # route.ts: chave no servidor, guards, stream NDJSON
 │   ├── components/
 │   │   ├── AppCurriculo.tsx  # estado, validação, envio, copiar, limpar, rascunho
@@ -109,7 +137,8 @@ pronto-pra-vaga/
 │   │   ├── storage.ts        # rascunho e modelo no navegador
 │   │   └── limite.ts         # janela deslizante de uso, em memória
 │   └── styles/               # base · componentes · curriculo · impressao
-├── public/                   # ícones SVG do scaffold
+├── public/                   # logo do aplicativo e arquivos estáticos
+│   │   ├── Icone.tsx         # ícones SVG usados na interface
 ├── AGENTS.md                 # lembretes de versão do Next (regerado pelo next dev)
 ├── next.config.ts            # cacheComponents + partialPrefetching
 └── package.json              # Next 16.5.1, React 19.3.1, TS 5, ESLint 10
@@ -117,32 +146,64 @@ pronto-pra-vaga/
 
 ### 📦 Onde os dados ficam
 
-Não há banco de dados. Este é o mapa completo do que é persistido:
+Não há banco de dados de currículos na aplicação.
 
 | Onde | O que guarda | Por quanto tempo |
 |---|---|---|
-| `localStorage` `ppv.form` | o rascunho do formulário, com `version: 2` | até a pessoa usar "Limpar dados salvos" ou limpar o navegador |
-| `localStorage` `ppv.model` | o modelo escolhido no seletor | idem |
-| Memória do processo | o mapa de uso por IP (`limite.ts`) | 5 minutos, por instância; zera ao reiniciar |
-| Nada | o currículo gerado, as respostas das perguntas, a chave | o currículo vive só naquela aba; as respostas nem são salvas |
+| `localStorage` `ppv.form` | rascunho do formulário, com `version: 2` | até usar “Limpar dados salvos” ou remover os dados do navegador |
+| `localStorage` `ppv.model` | modelo escolhido no seletor | até usar “Limpar dados salvos” ou remover os dados do navegador |
+| Memória do processo do servidor | registros usados no limite por IP | considera solicitações dos últimos 5 minutos; reiniciar o processo zera o controle |
+| Memória da página | currículo gerado e respostas de refinamento | não são persistidos; deixam de estar disponíveis ao recarregar ou encerrar a página |
+
+Os dados preenchidos são enviados ao servidor da aplicação e à API do Google
+Gemini para gerar o currículo. A ausência de banco de dados no app não significa
+que as informações permaneçam exclusivamente no computador do atendimento.
+
+O rascunho pertence ao navegador do posto de atendimento, não a uma conta
+individual. Por isso, deve ser limpo entre atendimentos.
+
+A chave da API é configurada no ambiente do servidor e não é salva no navegador.
+PDFs e outros arquivos exportados ficam sob responsabilidade de quem os salva.
 
 ## 🔑 Governança
 
-O app é público por decisão de produto: qualquer pessoa abre o site e gera um
-currículo. Não há RBAC nem sessão. O controle existe em dois lugares — a chave
-da API e o volume de uso.
+O uso pretendido é o atendimento assistido: um atendente municipal opera a
+ferramenta para elaborar o currículo junto ao munícipe.
 
-Fonte da verdade: `src/app/api/generate/route.ts` (guards), `src/lib/gemini.ts`
-(fila de modelos e erros) e `src/lib/limite.ts` (janela de uso).
+Atualmente, o código não possui login, sessão ou autorização por atendente.
+Assim, disponibilizar o site em uma URL acessível não restringe seu uso à equipe
+de atendimento. O limite por IP controla o volume de solicitações, mas não
+identifica nem autoriza usuários.
 
-| Ator | O que faz | Vê a chave? | Custo gerado |
-|---|---|---|---|
-| Cidadão | preenche, gera, imprime, refina | ✖ nunca | sim, mas limitado a 10 gerações/5 min por IP |
-| Mantenedor (Prefeitura) | define `GEMINI_API_KEY` no ambiente e publica | ✔ no servidor | responde pela cota do Google |
-| Google Gemini | recebe os dados e devolve o JSON | vê os dados, não a chave de volta | — |
+Fonte da verdade: `src/app/api/generate/route.ts`, `src/lib/gemini.ts`
+e `src/lib/limite.ts`.
 
-**Quem define as credenciais?** O mantenedor, como variável de ambiente do
-servidor. O cidadão não fornece nada.
+| Ator | Responsabilidade |
+|---|---|
+| Munícipe | fornece e confirma suas informações profissionais |
+| Atendente | preenche os dados, solicita a geração, revisa com o munícipe, entrega o currículo e limpa os dados ao encerrar |
+| Equipe mantenedora | configura a chave, mantém a aplicação e acompanha a disponibilidade e o consumo do serviço |
+| Google Gemini | processa os dados enviados para produzir a resposta usada na montagem do currículo |
+
+**Credenciais:** a equipe mantenedora configura `GEMINI_API_KEY` no servidor.
+O atendente e o munícipe não precisam fornecer uma chave.
+
+### Consumo e limites da IA
+
+Cada geração ou refinamento solicita processamento ao Gemini e pode consumir
+a cota disponível. Em caso de falha, o aplicativo pode tentar modelos
+alternativos. Não há uma correspondência garantida entre um currículo e uma
+única chamada ao provedor.
+
+O limite atual é de **10 solicitações em 5 minutos por IP, por instância do
+servidor**. Ele não representa uma cota individual por atendente ou munícipe.
+
+Computadores que compartilham o mesmo IP de saída podem compartilhar esse
+limite. O controle fica em memória, é reiniciado com o processo e não é
+compartilhado entre diferentes instâncias.
+
+Esse mecanismo não estabelece um orçamento global de tokens nem garante
+capacidade para determinado número de atendimentos simultâneos.
 
 ### 🛡️ Guards e respostas de negação
 
@@ -175,9 +236,10 @@ no mesmo balde `'sem-ip'`.
 - **Período vai pronto para o modelo.** O texto formatado (`mar/2022 – atual`) é
   calculado no navegador e o prompt proíbe o modelo de reordenar, recalcular ou
   mudar a quantidade de experiências.
-- **A IA não inventa.** O texto de sistema proíbe acrescentar equipamentos,
-  números, certificações ou resultados que a pessoa não informou. A lacuna vira
-  pergunta em `pontosDeAtencao` — que é o que alimenta o painel de refinamento.
+- **Revisão humana:** o prompt orienta a IA a não inventar fatos e a transformar
+  lacunas em perguntas. Isso não garante ausência de erros. O atendente deve
+  conferir nomes, contatos, datas, experiências e qualificações junto ao
+  munícipe antes da entrega.
 - **Refinamento:** responder as perguntas gera uma nova chamada com
   `respostasAdicionais`. "Manter currículo atual" fecha o painel sem gastar
   chamada nova. As respostas ficam só na memória da página.
@@ -192,8 +254,8 @@ no mesmo balde `'sem-ip'`.
 
 ### 📐 O ponto mais delicado: o encaixe em uma página A4
 
-A promessa do app é "uma página". Isso não é garantia de CSS — é medido no
-navegador, depois que as fontes carregam, e ajustado em duas direções:
+O app busca entregar um currículo em uma página A4. O conteúdo é medido no navegador depois do carregamento das fontes, com ajuste de espaçamento e escala.
+Quando ainda excede a página, a impressão pode usar mais páginas para preservar o conteúdo.
 
 ```ts
 // src/components/FolhaCurriculo.tsx
@@ -216,7 +278,7 @@ truncado é pior que currículo em duas páginas.
 
 ```mermaid
 flowchart TD
-    A["Cidadão clica em Gerar Currículo Perfeito"] --> B{"datas válidas no formulário?"}
+    A["Atendente clica em Gerar Currículo Perfeito"] --> B{"datas válidas no formulário?"}
     B -- não --> F1["mensagem no campo + foco automática"]
     B -- sim --> C["POST /api/generate"]
     C --> D{"chave configurada?"}
@@ -304,7 +366,7 @@ npm run dev                    # http://localhost:3000
 > de o servidor estar rodando? Reinicie. Sem chave, a página abre normalmente e
 > a geração responde 503 — serve para testar o formulário.
 
-Não há seed nem dados de exemplo: o app começa com o formulário em branco.
+Não há seed nem dados de exemplo. Sem rascunho salvo, o formulário começa em branco; se houver dados no navegador, eles são recuperados.
 
 ## 🛠️ Scripts
 
@@ -326,8 +388,7 @@ isoladamente: `npx tsc --noEmit`.
 | `GOOGLE_API_KEY` | Alternativa | lida se `GEMINI_API_KEY` não existir | idem |
 
 Os dois nomes são aceitos porque o ecossistema do Google usa ambos; a chave
-preferida é `GEMINI_API_KEY`. `.env*` está no `.gitignore` com exceção de
-`.env.example`, então não há como commitar credencial por descuido.
+preferida é `GEMINI_API_KEY`. `.env*` está no `.gitignore` com exceção de `.env.example`, reduzindo o risco de versionar credenciais. Arquivos ignorados ainda podem ser adicionados ao Git à força, por isso a revisão antes do commit continua necessária.
 
 ## 🐳 Docker e publicação
 
@@ -338,7 +399,8 @@ plataforma neste repositório. O que a publicação exige hoje:
   runtimes de servidor.
 - A variável `GEMINI_API_KEY` no ambiente do processo.
 - Atrás de proxy (nginx, balanceador), garantir que `x-forwarded-for` seja
-  reescrito, senão o limite de uso conta todos os cidadãos como um só.
+  reescrito, pois o limite de uso depende do IP identificado na requisição.
+Postos que compartilham o mesmo IP de saída podem compartilhar o limite.
 - O rate limit é por instância: se você escalar para várias, multiplique a cota
   real pelo número de processos.
 
@@ -352,7 +414,7 @@ plataforma neste repositório. O que a publicação exige hoje:
 npm run lint && npx tsc --noEmit && npm run build
 ```
 
-- **O que foi verificado manualmente na entrega** (rotas e build):
+- **Verificações registradas na entrega inicial** (rotas e build):
   - `tsc --noEmit`, `eslint` e `next build` sem erro; `/` gera como estática e
     `/api/generate` como dinâmica.
   - `POST` com corpo `null` → `400`; com chave ausente → `503`; com chave
@@ -362,28 +424,29 @@ npm run lint && npx tsc --noEmit && npm run build
     usos do teste anterior).
   - Nenhum `GEMINI_API_KEY` nem `generativelanguage.googleapis.com` no bundle do
     navegador (`.next/static`), procurados depois do build.
-- **O que não foi verificado:** a interface em navegador real. Clique do
-  repetidor, mensagens de data na tela, rascunho após `F5` e prévia de impressão
-  continuam sem conferência visual.
+- **Conferências recentes da interface:** layout em desktop e celular,
+  alinhamentos, recuperação do rascunho após recarregar e adição de experiências
+  foram conferidos no navegador.
+- **Verificações técnicas recentes:** lint, TypeScript e build passaram durante os ajustes da interface.
+- **Limitações desta rodada:** a geração real com Gemini e o diálogo de
+  impressão não foram revalidados. A posição do currículo antes do rodapé e
+  o isolamento dos elementos de impressão foram revisados pela estrutura
+  dos componentes e pelo CSS.
 
 ## 🔒 Segurança e privacidade
 
-- A chave só é lida em `route.ts` via `process.env` e só existe no código do
-  servidor. O navegador não conhece a URL do Google.
+- O atendente deve revisar o currículo com o munícipe antes de imprimir,
+  salvar ou compartilhar.
+- Em postos compartilhados, use “Limpar dados salvos” ao encerrar o atendimento e confirme que o formulário está vazio antes de iniciar o próximo.
+- A limpeza do aplicativo não remove PDFs, arquivos exportados nem conteúdo copiado para outros programas.
+- O uso assistido é a finalidade operacional do projeto. Restrição de acesso por atendente não está implementada.
+- A chave só é lida em `route.ts` via `process.env` e só existe no código do servidor. O navegador não conhece a URL do Google.
 - Nenhum trecho da resposta do modelo vira HTML: a folha é montada por
   componentes React a partir de campos tipados, sem `dangerouslySetInnerHTML`.
-- Toda entrada do navegador é revalidada no servidor com teto de caracteres por
-  campo (`cortes` em `dados.ts`: nome 120, e-mail 160, objetivo 160, atividades
-  300, resposta de pergunta 600) além do limite de 64 KB do corpo e da allowlist
-  de modelos.
-- O `AbortSignal` da requisição é encadeado no `fetch` do Google: fechar a aba
-  cancela a chamada, em vez de continuar gastando cota.
-- O log da aplicação registra a mensagem técnica do erro do Google em `detail`
-  para o mantenedor, mas o que vai para o cidadão é uma frase de produto — a
-  chave nunca aparece em log da aplicação.
-- **Privacidade:** os dados profissionais saem do navegador para este servidor e
-  daí para o Google. Consulte as políticas de privacidade e retenção do provedor
-  antes de orientar os usuários, e não colete o que não será usado.
+- Toda entrada do navegador é revalidada no servidor com teto de caracteres por campo (`cortes` em `dados.ts`: nome 120, e-mail 160, objetivo 160, atividades 300, resposta de pergunta 600) além do limite de 64 KB do corpo e da allowlist de modelos.
+- O `AbortSignal` da requisição é encadeado no `fetch` do Google: fechar a aba cancela a chamada, em vez de continuar gastando cota.
+- O log da aplicação registra a mensagem técnica do erro do Google em `detail` para o mantenedor, mas o que vai para o cidadão é uma frase de produto — a chave nunca aparece em log da aplicação.
+- **Privacidade:** os dados profissionais saem do navegador para este servidor e daí para o Google. Consulte as políticas de privacidade e retenção do provedor antes de orientar os usuários, e não colete o que não será usado.
 
 ## 🤝 Contribuição
 
