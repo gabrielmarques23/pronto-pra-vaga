@@ -1,14 +1,22 @@
+<p align="center">
+  <img src="public/logo-pronto-pra-vaga.png" alt="Logo do Pronto pra Vaga" width="160">
+</p>
+
+
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google%20Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
+![ESLint](https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)
+
+**Versão:** 0.1.0 · **Status:** em desenvolvimento (código no GitHub, sem deploy publicado)
+
+
 # 📄 Pronto pra Vaga
 
 > Ferramenta de apoio ao atendimento municipal para elaborar currículos junto aos munícipes. O atendente registra as informações, revisa o conteúdo com a pessoa atendida e entrega o currículo para impressão, salvamento em PDF ou cópia como texto.
-
-![Next JS](https://img.shields.io/badge/Next-%23000.svg?style=for-the-badge&logo=next.js&logoColor=white)
-![React](https://img.shields.io/badge/React-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
-![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
-![Google Gemini](https://img.shields.io/badge/google%20gemini-%238E75B2.svg?style=for-the-badge&logo=google%20gemini&logoColor=white)
-![ESLint](https://img.shields.io/badge/ESLint-%234B3263.svg?style=for-the-badge&logo=eslint&logoColor=white)
-
-**Versão:** 0.1.0 · **Status:** em desenvolvimento (código no GitHub, sem deploy publicado)
 
 ## 🧭 Sumário
 
