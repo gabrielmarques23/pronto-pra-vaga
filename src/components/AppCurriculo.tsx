@@ -638,7 +638,6 @@ export default function AppCurriculo() {
           ) : null}
         </div>
       </div>
-      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><span className="footer-slogan">Menos barreiras. Mais oportunidades.</span><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
           </main>
         </div>
       </div>
@@ -646,6 +645,10 @@ export default function AppCurriculo() {
 
 
       {curriculo ? <div id="resultado"><FolhaCurriculo curriculo={curriculo} folhaRef={folhaRef} onAjuste={registrarAjuste} /></div> : null}
+
+      <div className="workspace workspace-footer-shell no-print">
+      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><span className="footer-slogan">Menos barreiras. Mais oportunidades.</span><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
+      </div>
 
       <div className={'notificacao' + (notificacao ? ' visivel' : '')} role="status" aria-live="polite" aria-atomic="true">
         {notificacao}
