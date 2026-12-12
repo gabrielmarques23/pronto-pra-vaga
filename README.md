@@ -90,7 +90,7 @@ as solicitações para `POST /api/generate`.
 4. Revise o conteúdo junto ao munícipe, corrigindo informações antes da entrega.
 5. Se necessário, responda às perguntas de refinamento e gere uma nova versão.
 6. Use **Imprimir / Salvar em PDF** ou **Copiar como texto** para entregar o currículo.
-7. Após concluir a entrega, use **Limpar dados salvos** antes de iniciar o próximo atendimento.
+7. Após concluir a entrega, use **Novo atendimento** e confirme a limpeza. O formulário volta vazio, com foco no campo Nome para receber a próxima pessoa.
 
 O app tenta ajustar o conteúdo a uma página A4. Quando isso não é possível,
 permite a impressão em mais páginas para evitar cortes.
@@ -126,12 +126,12 @@ pronto-pra-vaga/
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx          # monta o aplicativo
-│   │   ├── layout.tsx        # lang pt-BR, metadados, importação dos 4
+│   │   ├── layout.tsx        # lang pt-BR, metadados, importação dos 4 CSS
 │   │   ├── favicon.ico       # ícone da guia do navegador
-CSS
 │   │   └── api/generate/     # route.ts: chave no servidor, guards, stream NDJSON
 │   ├── components/
 │   │   ├── AppCurriculo.tsx  # estado, validação, envio, copiar, limpar, rascunho
+│   │   ├── Icone.tsx         # ícones SVG usados na interface
 │   │   ├── Repetidor.tsx     # linhas dinâmicas de experiências e cursos
 │   │   ├── FolhaCurriculo.tsx# desenho da folha A4 e o ajuste automático
 │   │   └── PainelPerguntas.tsx # perguntas vindas do modelo
@@ -140,13 +140,14 @@ CSS
 │   │   ├── types.ts          # tipos compartilhados entre front e back
 │   │   ├── prompt.ts         # responseSchema + instruções (só no servidor)
 │   │   ├── gemini.ts         # chamada ao Google, fila de modelos, normalização
+│   │   ├── ajuste-a4.ts      # medição nas dimensões de impressão
+│   │   ├── eventos-geracao.ts # leitura JSON e NDJSON
 │   │   ├── dados.ts          # montar payload (navegador) e sanitizar (servidor)
 │   │   ├── periodo.ts        # meses, anos, "Em andamento", validação
 │   │   ├── storage.ts        # rascunho e modelo no navegador
 │   │   └── limite.ts         # janela deslizante de uso, em memória
 │   └── styles/               # base · componentes · curriculo · impressao
 ├── public/                   # logo do aplicativo e arquivos estáticos
-│   │   ├── Icone.tsx         # ícones SVG usados na interface
 ├── AGENTS.md                 # lembretes de versão do Next (regerado pelo next dev)
 ├── next.config.ts            # cacheComponents + partialPrefetching
 └── package.json              # Next 16.5.1, React 19.3.1, TS 5, ESLint 10
@@ -158,8 +159,8 @@ Não há banco de dados de currículos na aplicação.
 
 | Onde | O que guarda | Por quanto tempo |
 |---|---|---|
-| `localStorage` `ppv.form` | rascunho do formulário, com `version: 2` | até usar “Limpar dados salvos” ou remover os dados do navegador |
-| `localStorage` `ppv.model` | modelo escolhido no seletor | até usar “Limpar dados salvos” ou remover os dados do navegador |
+| `localStorage` `ppv.form` | rascunho do formulário, com `version: 2` | até usar “Novo atendimento” ou remover os dados do navegador |
+| `localStorage` `ppv.model` | modelo escolhido no seletor | até usar “Novo atendimento” ou remover os dados do navegador |
 | Memória do processo do servidor | registros usados no limite por IP | considera solicitações dos últimos 5 minutos; reiniciar o processo zera o controle |
 | Memória da página | currículo gerado e respostas de refinamento | não são persistidos; deixam de estar disponíveis ao recarregar ou encerrar a página |
 
@@ -250,7 +251,10 @@ no mesmo balde `'sem-ip'`.
   munícipe antes da entrega.
 - **Refinamento:** responder as perguntas gera uma nova chamada com
   `respostasAdicionais`. "Manter currículo atual" fecha o painel sem gastar
-  chamada nova. As respostas ficam só na memória da página.
+  chamada nova. As respostas ficam só na memória da página. O histórico aceita até
+  36 respostas, independentemente das seis perguntas de cada rodada. Ao atingir
+  esse limite, a interface avisa o atendente. O refinamento usa os dados atuais
+  do formulário, após validar os campos obrigatórios e as datas.
 - **Alternância de modelos:** fila em ordem de preferência, 30 s por tentativa e
   60 s de prazo total. Erro temporário (`408`, `429`, `5xx`, `MAX_TOKENS`)
   espera de 0,8 a 2 s entre tentativas; erro de configuração troca de modelo na
@@ -262,11 +266,14 @@ no mesmo balde `'sem-ip'`.
 
 ### 📐 O ponto mais delicado: o encaixe em uma página A4
 
-O app busca entregar um currículo em uma página A4. O conteúdo é medido no navegador depois do carregamento das fontes, com ajuste de espaçamento e escala.
+O app busca entregar um currículo em uma página A4. Depois do carregamento das
+fontes, uma cópia oculta é medida com largura de 210 mm, altura de 296,8 mm e
+margens internas de 12 mm. A medição usa as dimensões de impressão mesmo no
+celular, com ajuste de espaçamento e escala.
 Quando ainda excede a página, a impressão pode usar mais páginas para preservar o conteúdo.
 
 ```ts
-// src/components/FolhaCurriculo.tsx
+// src/lib/ajuste-a4.ts
 const ESCALA_MINIMA = 0.9;   // nunca reduzir além de 90%: fica ilegível na impressão
 const PASSO_ESCALA = 0.02;   // redução em passos de 2%
 const MAX_RESPIRO = 40;      // se sobrar folha, espalha as seções em até 40 px
@@ -286,7 +293,7 @@ truncado é pior que currículo em duas páginas.
 
 ```mermaid
 flowchart TD
-    A["Atendente clica em Gerar Currículo Perfeito"] --> B{"datas válidas no formulário?"}
+    A["Atendente clica em Criar meu currículo"] --> B{"datas válidas no formulário?"}
     B -- não --> F1["mensagem no campo + foco automática"]
     B -- sim --> C["POST /api/generate"]
     C --> D{"chave configurada?"}
@@ -385,8 +392,14 @@ Não há seed nem dados de exemplo. Sem rascunho salvo, o formulário começa em
 | `start` | `next start` | serve o build |
 | `lint` | `eslint` | ESLint com `eslint-config-next` |
 
-Não existem scripts de teste nem de `typecheck` dedicado. Para checar os tipos
-isoladamente: `npx tsc --noEmit`.
+Os testes de regressão usam o executor nativo do Node.js:
+
+```bash
+node --test tests/geracao-atendimento.test.mjs
+```
+
+Não há script dedicado de `typecheck`. Para checar os tipos isoladamente:
+`npx tsc --noEmit`.
 
 ## 🔐 Variáveis de ambiente
 
@@ -414,11 +427,12 @@ Postos que compartilham o mesmo IP de saída podem compartilhar o limite.
 
 ## 🧪 Testes e CI
 
-- **Não há suíte de testes nem workflow de CI** no repositório. O original
-  também não tinha, e a paridade foi o escopo combinado. Antes de qualquer PR,
-  rode:
+- Os testes de regressão cobrem leitura JSON/NDJSON, histórico de respostas,
+  dados corrigidos e perguntas longas. Ainda não há workflow de CI. Antes de
+  qualquer PR, rode:
 
 ```bash
+node --test tests/geracao-atendimento.test.mjs
 npm run lint && npx tsc --noEmit && npm run build
 ```
 
@@ -436,16 +450,20 @@ npm run lint && npx tsc --noEmit && npm run build
   alinhamentos, recuperação do rascunho após recarregar e adição de experiências
   foram conferidos no navegador.
 - **Verificações técnicas recentes:** lint, TypeScript e build passaram durante os ajustes da interface.
+- **Conferência do fluxo corrigido:** o build local foi exercitado no navegador
+  com uma API fictícia, sem consumir Gemini: mensagens HTTP 429/503, telefone
+  corrigido no refinamento, duas rodadas com 12 respostas e confirmação de
+  novo atendimento. A medição A4 de currículos fictícios deu o mesmo resultado
+  em desktop e celular, com liberação de conteúdo excedente.
 - **Limitações desta rodada:** a geração real com Gemini e o diálogo de
-  impressão não foram revalidados. A posição do currículo antes do rodapé e
-  o isolamento dos elementos de impressão foram revisados pela estrutura
-  dos componentes e pelo CSS.
+  impressão não foram revalidados. O isolamento de impressão foi revisado
+  pela estrutura dos componentes e pelo CSS.
 
 ## 🔒 Segurança e privacidade
 
 - O atendente deve revisar o currículo com o munícipe antes de imprimir,
   salvar ou compartilhar.
-- Em postos compartilhados, use “Limpar dados salvos” ao encerrar o atendimento e confirme que o formulário está vazio antes de iniciar o próximo.
+- Em postos compartilhados, use “Novo atendimento” ao encerrar o atendimento e confirme que o formulário está vazio antes de iniciar o próximo.
 - A limpeza do aplicativo não remove PDFs, arquivos exportados nem conteúdo copiado para outros programas.
 - O uso assistido é a finalidade operacional do projeto. Restrição de acesso por atendente não está implementada.
 - A chave só é lida em `route.ts` via `process.env` e só existe no código do servidor. O navegador não conhece a URL do Google.
