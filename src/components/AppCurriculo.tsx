@@ -391,7 +391,6 @@ export default function AppCurriculo() {
             <a href={curriculo ? '#resultado' : undefined} aria-disabled={!curriculo} tabIndex={curriculo ? undefined : -1} aria-current={curriculo ? 'step' : undefined} className={curriculo ? 'journey-step active' : 'journey-step'}><span className="journey-number">02</span><span className="journey-name">Revisar</span><Icone nome="document" /></a>
             <a href={curriculo ? '#resultado' : undefined} aria-disabled={!curriculo} tabIndex={curriculo ? undefined : -1} className="journey-step"><span className="journey-number">03</span><span className="journey-name">Compartilhar</span><Icone nome="arrow" /></a>
           </nav>
-          <span className="header-note"><span /> Simples. Do seu jeito.</span>
         </header>
         <div className="workspace-body">
           <nav className="workspace-rail" aria-label="Navegação do formulário">
@@ -403,10 +402,9 @@ export default function AppCurriculo() {
           </nav>
           <main className="workspace-content" id="inicio">
             <section className="workspace-intro">
-              <div><p className="eyebrow">UMA NOVA OPORTUNIDADE COMEÇA AQUI</p><h1>Seu currículo.<br /><span>Seu próximo passo.</span></h1><p className="intro-description">Você traz sua história. A gente ajuda a colocar no papel.</p></div>
+              <div><h1>Seu currículo.<br /><span>Seu próximo passo.</span></h1></div>
               <div className="intro-stamp"><Icone nome="document" /><div><strong>Feito para abrir portas</strong><span>Objetivo, profissional e pronto para enviar.</span></div></div>
             </section>
-            <div className="workspace-section-heading"><h2>Vamos contar sua história <span>↗</span></h2><span className="draft-note"><span /> Seu rascunho fica neste navegador</span></div>
       <div className="layout">
         <div className="editor-column">
           <form id="formCurriculo" className="form" onSubmit={enviar}>
@@ -606,7 +604,7 @@ export default function AppCurriculo() {
             <div className="summary-top"><span>SEU CURRÍCULO</span><span className="summary-logo"><Image src={logoProntoPraVaga} alt="Pronto pra Vaga" /></span></div>
             <h2>Uma página.<br />Muitas possibilidades.</h2>
             <p className="summary-description">Sua experiência merece uma boa apresentação.</p>
-            <div className="paper-stage" aria-hidden="true"><div className="paper-shadow" /><div className="paper-preview"><div className="paper-name">{form.nome.trim() || 'Seu nome aqui'}</div><div className="paper-contact" /><div className="paper-rule" /><div className="paper-title">{form.objetivo.trim() || 'Seu próximo objetivo'}</div><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">EXPERIÊNCIA PROFISSIONAL</div><div className="paper-line" /><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">HABILIDADES E FORMAÇÃO</div><div className="paper-line" /><div className="paper-line short" /></div><span className="paper-badge">Formato A4 <Icone nome="check" /></span></div>
+            <div className="paper-stage" aria-hidden="true"><div className="paper-preview"><div className="paper-name">{form.nome.trim() || 'Seu nome aqui'}</div><div className="paper-contact" /><div className="paper-rule" /><div className="paper-title">{form.objetivo.trim() || 'Seu próximo objetivo'}</div><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">EXPERIÊNCIA PROFISSIONAL</div><div className="paper-line" /><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">HABILIDADES E FORMAÇÃO</div><div className="paper-line" /><div className="paper-line short" /></div><span className="paper-badge">Formato A4 <Icone nome="check" /></span></div>
             <div className="summary-progress"><div><span>Dados essenciais</span><strong>{preenchidos} de 4</strong></div><progress max="100" value={percentual} aria-label="Preenchimento dos dados essenciais" /></div>
             <ul className="summary-checklist">{[['Seu nome', form.nome], ['Telefone para contato', form.telefone], ['Cidade e estado', form.endereco], ['Vaga pretendida', form.objetivo]].map(([rotulo, valor]) => <li key={rotulo} className={valor.trim() ? 'complete' : ''}><span className="check-circle">{valor.trim() ? <Icone nome="check" /> : null}</span>{rotulo}</li>)}</ul>
             <div className="summary-bottom"><Icone nome="lock" /><span>Sem cadastro. Você no controle.</span></div>
@@ -687,7 +685,7 @@ export default function AppCurriculo() {
       {curriculo ? <div id="resultado"><FolhaCurriculo curriculo={curriculo} folhaRef={folhaRef} onAjuste={registrarAjuste} /></div> : null}
 
       <div className="workspace workspace-footer-shell no-print">
-      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><span className="footer-slogan">Menos barreiras. Mais oportunidades.</span><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
+      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><a className="footer-github" href="https://github.com/gabrielmarques23/pronto-pra-vaga" target="_blank" rel="noopener noreferrer">GitHub</a><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
       </div>
 
       <dialog className="novo-atendimento-dialog no-print" ref={novoAtendimentoRef} aria-labelledby="novo-atendimento-titulo" aria-describedby="novo-atendimento-descricao">
