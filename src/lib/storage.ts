@@ -118,6 +118,11 @@ export function salvarModelo(valor: string): void {
   escrever(window.localStorage, chavesArmazenamento.model, valor);
 }
 
+export function limparFormulario(): void {
+  if (typeof window === 'undefined') return;
+  apagar(window.localStorage, chavesArmazenamento.form);
+}
+
 export function limparTudo(): void {
   if (typeof window === 'undefined') return;
   apagar(window.localStorage, chavesArmazenamento.form);

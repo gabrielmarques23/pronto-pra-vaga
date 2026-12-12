@@ -196,3 +196,9 @@ body { background: var(--canvas); color: var(--ink); padding: 0; font-family: Ar
 @media (prefers-reduced-motion: reduce) { .btn, .rail-link { transition: none; } }
 .journey-step[aria-disabled="true"] { cursor: default; opacity: .6; }
 .journey-step[aria-disabled="true"]:hover { background: transparent; color: #cdd0c6; }
+
+.novo-atendimento-dialog { width: min(480px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 24px; padding: 28px; color: var(--ink); background: #fff; box-shadow: 0 20px 80px #0003; }
+.novo-atendimento-dialog::backdrop { background: #11170fb3; }
+.novo-atendimento-dialog h2 { font-size: 23px; font-weight: 600; line-height: 1.3; margin-bottom: 14px; }
+.novo-atendimento-dialog p { font-size: 14px; line-height: 1.7; color: #555c4e; }
+.novo-atendimento-dialog .field-actions { margin-top: 24px; }
