@@ -1,5 +1,6 @@
 <p align="center">
   <img src="public/logos/logo-pv-noBg.png" alt="Logo do Pronto pra Vaga" width="200">
+  <img src="public/logos/logo-prefeitura-boituva.png" alt="Brasão da Prefeitura de Boituva" width="200">
 </p>
 
 
