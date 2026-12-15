@@ -8,10 +8,11 @@ import FolhaCurriculo, { type EstadoAjuste } from './FolhaCurriculo';
 import PainelPerguntas from './PainelPerguntas';
 import Repetidor, { type CampoInvalido } from './Repetidor';
 import { limites, modelos, versaoFormulario } from '@/lib/config';
-import { montarDados } from '@/lib/dados';
+import { atualizarResposta, formularioTemDados, montarDados, normalizarPerguntas, sanitizarRespostas } from '@/lib/dados';
+import { lerEventosGeracao } from '@/lib/eventos-geracao';
 import { linhaVazia, validarLinhas } from '@/lib/periodo';
-import { carregarFormulario, carregarModelo, limparTudo, salvarFormulario, salvarModelo } from '@/lib/storage';
-import type { Curriculo, DadosGeracao, Formulario, LinhaRepetidor, MetaGeracao, RespostaPergunta, EventoGeracao } from '@/lib/types';
+import { carregarFormulario, carregarModelo, limparFormulario, limparTudo, salvarFormulario, salvarModelo } from '@/lib/storage';
+import type { Curriculo, DadosGeracao, Formulario, LinhaRepetidor, MetaGeracao, RespostaPergunta } from '@/lib/types';
 
 const formularioInicial = (): Formulario => ({
   version: versaoFormulario,
@@ -43,28 +44,31 @@ export default function AppCurriculo() {
   const [ajuste, setAjuste] = useState<EstadoAjuste | null>(null);
   const [notificacao, setNotificacao] = useState('');
   const [invalido, setInvalido] = useState<Invalido>(null);
+  const [rascunhoCarregado, setRascunhoCarregado] = useState(false);
 
   const controllerRef = useRef<AbortController | null>(null);
   const cronometroRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const avisoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rotuloRef = useRef('');
   const inicioRef = useRef(0);
-  const ultimosDadosRef = useRef<DadosGeracao | null>(null);
+  const geracaoAtualRef = useRef(0);
+  const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const novoAtendimentoRef = useRef<HTMLDialogElement | null>(null);
+  const cancelarNovoRef = useRef<HTMLButtonElement | null>(null);
   const ultimaAcaoRef = useRef('');
   const folhaRef = useRef<HTMLElement | null>(null);
   const erroRef = useRef<HTMLDivElement | null>(null);
   const perguntasRef = useRef<HTMLDivElement | null>(null);
-  const carregadoRef = useRef(false);
 
   useEffect(() => {
     // O rascunho mora no localStorage, invisível para o HTML renderizado no
     // servidor: só aqui sabemos quais foram as últimas respostas do usuário.
     const salvo = carregarFormulario();
     const modeloSalvo = carregarModelo();
-    carregadoRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinaliza a leitura inicial do armazenamento do navegador
+    setRascunhoCarregado(true);
     if (!salvo && !modeloSalvo) return;
     if (salvo) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- leitura inicial do rascunho salvo
       setForm({
         ...salvo,
         experiencias: salvo.experiencias.length ? salvo.experiencias : [linhaVazia()],
@@ -75,16 +79,23 @@ export default function AppCurriculo() {
   }, []);
 
   useEffect(() => {
-    if (!carregadoRef.current) return;
+    if (!rascunhoCarregado) return;
+    if (!formularioTemDados(form)) {
+      limparFormulario();
+      return;
+    }
     const temporizador = setTimeout(() => salvarFormulario(form), 500);
+    autosaveRef.current = temporizador;
     return () => clearTimeout(temporizador);
-  }, [form]);
+  }, [form, rascunhoCarregado]);
 
   useEffect(() => {
     return () => {
       if (cronometroRef.current) clearInterval(cronometroRef.current);
       if (avisoRef.current) clearTimeout(avisoRef.current);
+      geracaoAtualRef.current += 1;
       controllerRef.current?.abort();
+      if (autosaveRef.current) clearTimeout(autosaveRef.current);
     };
   }, []);
 
@@ -130,6 +141,7 @@ export default function AppCurriculo() {
   }
 
   async function executarGeracao(dados: DadosGeracao, respostasAdicionais: RespostaPergunta[], acao: string) {
+    const geracao = ++geracaoAtualRef.current;
     const controller = new AbortController();
     controllerRef.current = controller;
     ultimaAcaoRef.current = acao;
@@ -145,10 +157,12 @@ export default function AppCurriculo() {
       setPerguntas([]);
     }
 
-    cronometroRef.current = setInterval(() => {
+    const cronometro = setInterval(() => {
+      if (geracao !== geracaoAtualRef.current) return;
       const segundos = Math.round((Date.now() - inicioRef.current) / 1000);
       setProgresso((atual) => (atual ? { ...atual, detalhe: (rotuloRef.current ? rotuloRef.current + ' • ' : '') + segundos + 's' } : atual));
     }, 1000);
+    cronometroRef.current = cronometro;
 
     let concluida: { curriculo: Curriculo; meta: MetaGeracao } | null = null;
     let falha: { message: string; retryable: boolean } | null = null;
@@ -161,48 +175,31 @@ export default function AppCurriculo() {
         signal: controller.signal
       });
 
-      if (!resposta.body) {
-        falha = { message: 'O servidor respondeu sem conteúdo. Tente novamente.', retryable: true };
-      } else {
-        const leitor = resposta.body.getReader();
-        const decodificador = new TextDecoder();
-        let buffer = '';
-        for (;;) {
-          const { done, value } = await leitor.read();
-          if (done) break;
-          buffer += decodificador.decode(value, { stream: true });
-          let corte = buffer.indexOf('\n');
-          while (corte >= 0) {
-            const linha = buffer.slice(0, corte).trim();
-            buffer = buffer.slice(corte + 1);
-            corte = buffer.indexOf('\n');
-            if (!linha) continue;
-            const evento = JSON.parse(linha) as EventoGeracao;
-            if (evento.type === 'progresso') {
-              rotuloRef.current = evento.label + ' • tentativa ' + evento.attempt + ' de ' + evento.total;
-              setProgresso({
-                texto: 'Gerando com ' + evento.label + '…',
-                detalhe: rotuloRef.current + ' • ' + Math.round(evento.elapsedMs / 1000) + 's'
-              });
-            } else if (evento.type === 'concluido') {
-              concluida = { curriculo: evento.curriculo, meta: evento.meta };
-            } else {
-              falha = { message: evento.message, retryable: evento.retryable };
-            }
-          }
+      for await (const evento of lerEventosGeracao(resposta)) {
+        if (geracao !== geracaoAtualRef.current) return;
+        if (evento.type === 'progresso') {
+          rotuloRef.current = evento.label + ' • tentativa ' + evento.attempt + ' de ' + evento.total;
+          setProgresso({
+            texto: 'Gerando com ' + evento.label + '…',
+            detalhe: rotuloRef.current + ' • ' + Math.round(evento.elapsedMs / 1000) + 's'
+          });
+        } else if (evento.type === 'concluido') {
+          concluida = { curriculo: evento.curriculo, meta: evento.meta };
+        } else {
+          falha = { message: evento.message, retryable: evento.retryable };
         }
       }
+      if (geracao !== geracaoAtualRef.current) return;
 
       if (!resposta.ok && !concluida) {
-        falha = falha || { message: 'O servidor recusou a solicitação (' + resposta.status + '). Tente novamente.', retryable: resposta.status >= 500 };
+        falha = falha || { message: 'O servidor recusou a solicitação (' + resposta.status + '). Tente novamente.', retryable: resposta.status === 429 || resposta.status >= 500 };
       }
 
       if (concluida) {
-        ultimosDadosRef.current = dados;
         setRespostas(respostasAdicionais.slice());
         setCurriculo(concluida.curriculo);
         setMeta(concluida.meta);
-        setPerguntas(concluida.curriculo.pontosDeAtencao.slice(0, limites.perguntas));
+        setPerguntas(normalizarPerguntas(concluida.curriculo.pontosDeAtencao));
       } else if (falha) {
         mostrarErro('Não foi possível gerar o currículo', falha.message, falha.retryable);
         notificar(falha.message, 9000);
@@ -210,6 +207,7 @@ export default function AppCurriculo() {
         mostrarErro('Não foi possível gerar o currículo', 'A conexão com o servidor foi interrompida. Tente novamente.');
       }
     } catch (error) {
+      if (geracao !== geracaoAtualRef.current) return;
       if ((error as Error).name === 'AbortError') {
         notificar('Geração cancelada.');
       } else {
@@ -219,11 +217,13 @@ export default function AppCurriculo() {
         notificar(mensagem, 9000);
       }
     } finally {
-      if (cronometroRef.current) clearInterval(cronometroRef.current);
-      cronometroRef.current = null;
-      controllerRef.current = null;
-      setCarregando(false);
-      setProgresso(null);
+      clearInterval(cronometro);
+      if (geracao === geracaoAtualRef.current) {
+        cronometroRef.current = null;
+        controllerRef.current = null;
+        setCarregando(false);
+        setProgresso(null);
+      }
     }
   }
 
@@ -239,21 +239,25 @@ export default function AppCurriculo() {
 
   function refinar() {
     if (carregando) return;
-    if (!ultimosDadosRef.current) {
+    if (!curriculo) {
       notificar('Gere um currículo antes de responder às perguntas.');
       return;
     }
-    const preenchidas = respostas.filter((item) => item.resposta.trim());
+    const formulario = document.getElementById('formCurriculo');
+    if (!(formulario instanceof HTMLFormElement) || !formulario.reportValidity() || !validarDatas()) return;
+    const preenchidas = sanitizarRespostas(respostas);
     if (!preenchidas.length) {
       notificar('Responda pelo menos uma pergunta para gerar novamente.');
       return;
     }
-    void executarGeracao(ultimosDadosRef.current, preenchidas, 'refinar');
+    salvarFormulario(form);
+    salvarModelo(modelo);
+    void executarGeracao(montarDados(form), preenchidas, 'refinar');
   }
 
   function tentarNovamente() {
     setErro(null);
-    if (ultimaAcaoRef.current === 'refinar' && ultimosDadosRef.current) {
+    if (ultimaAcaoRef.current === 'refinar' && curriculo) {
       refinar();
     } else {
       const alvo = document.getElementById('formCurriculo');
@@ -288,8 +292,20 @@ export default function AppCurriculo() {
     }
   }
 
-  function limparDados() {
+  function iniciarNovoAtendimento() {
+    novoAtendimentoRef.current?.close();
+    geracaoAtualRef.current += 1;
     controllerRef.current?.abort();
+    controllerRef.current = null;
+    if (cronometroRef.current) clearInterval(cronometroRef.current);
+    cronometroRef.current = null;
+    if (autosaveRef.current) clearTimeout(autosaveRef.current);
+    autosaveRef.current = null;
+    setCarregando(false);
+    setProgresso(null);
+    setInvalido(null);
+    rotuloRef.current = '';
+    inicioRef.current = 0;
     limparTudo();
     setForm(formularioInicial());
     setModelo(modelos[0].id);
@@ -299,9 +315,31 @@ export default function AppCurriculo() {
     setAjuste(null);
     setPerguntas([]);
     setRespostas([]);
-    ultimosDadosRef.current = null;
     ultimaAcaoRef.current = '';
-    notificar('Dados salvos removidos deste navegador.');
+    notificar('Novo atendimento iniciado. Os dados do atendimento anterior foram removidos deste navegador.');
+    requestAnimationFrame(() => document.getElementById('nome')?.focus());
+  }
+
+  function solicitarNovoAtendimento() {
+    if (formularioTemDados(form) || curriculo || respostas.length || carregando) {
+      novoAtendimentoRef.current?.showModal();
+      cancelarNovoRef.current?.focus();
+    } else {
+      iniciarNovoAtendimento();
+    }
+  }
+
+  function responderPergunta(pergunta: string, resposta: string) {
+    if (carregando) return;
+    const resultado = atualizarResposta(respostas, pergunta, resposta);
+    if (resultado.limiteAtingido) {
+      notificar('O atendimento atingiu o limite de ' + limites.respostasHistorico + ' respostas. Revise as informações no formulário para continuar.', 9000);
+      return;
+    }
+    if (resposta.length > limites.caracteresResposta) {
+      notificar('Cada resposta pode ter até ' + limites.caracteresResposta + ' caracteres.', 7000);
+    }
+    setRespostas(resultado.respostas);
   }
 
   useEffect(() => {
@@ -327,10 +365,12 @@ export default function AppCurriculo() {
   type CamposTexto = 'nome' | 'email' | 'telefone' | 'endereco' | 'objetivo' | 'habilidades' | 'formacao' | 'diferenciais';
 
   function campo(chave: CamposTexto, valor: string) {
+    if (carregando) return;
     setForm((atual) => ({ ...atual, [chave]: valor }));
   }
 
   function mudarLinhas(chave: 'experiencias' | 'cursos', linhas: LinhaRepetidor[]) {
+    if (carregando) return;
     setForm((atual) => ({ ...atual, [chave]: linhas }));
     setInvalido(null);
   }
@@ -351,7 +391,6 @@ export default function AppCurriculo() {
             <a href={curriculo ? '#resultado' : undefined} aria-disabled={!curriculo} tabIndex={curriculo ? undefined : -1} aria-current={curriculo ? 'step' : undefined} className={curriculo ? 'journey-step active' : 'journey-step'}><span className="journey-number">02</span><span className="journey-name">Revisar</span><Icone nome="document" /></a>
             <a href={curriculo ? '#resultado' : undefined} aria-disabled={!curriculo} tabIndex={curriculo ? undefined : -1} className="journey-step"><span className="journey-number">03</span><span className="journey-name">Compartilhar</span><Icone nome="arrow" /></a>
           </nav>
-          <span className="header-note"><span /> Simples. Do seu jeito.</span>
         </header>
         <div className="workspace-body">
           <nav className="workspace-rail" aria-label="Navegação do formulário">
@@ -363,10 +402,9 @@ export default function AppCurriculo() {
           </nav>
           <main className="workspace-content" id="inicio">
             <section className="workspace-intro">
-              <div><p className="eyebrow">UMA NOVA OPORTUNIDADE COMEÇA AQUI</p><h1>Seu currículo.<br /><span>Seu próximo passo.</span></h1><p className="intro-description">Você traz sua história. A gente ajuda a colocar no papel.</p></div>
+              <div><h1>Seu currículo.<br /><span>Seu próximo passo.</span></h1></div>
               <div className="intro-stamp"><Icone nome="document" /><div><strong>Feito para abrir portas</strong><span>Objetivo, profissional e pronto para enviar.</span></div></div>
             </section>
-            <div className="workspace-section-heading"><h2>Vamos contar sua história <span>↗</span></h2><span className="draft-note"><span /> Seu rascunho fica neste navegador</span></div>
       <div className="layout">
         <div className="editor-column">
           <form id="formCurriculo" className="form" onSubmit={enviar}>
@@ -377,7 +415,7 @@ export default function AppCurriculo() {
               <label className="field-label" htmlFor="nome">
                 Nome completo
               </label>
-              <input id="nome" className="field-input" type="text" required value={form.nome} onChange={(e) => campo('nome', e.target.value)} />
+              <input id="nome" className="field-input" disabled={carregando} type="text" required value={form.nome} onChange={(e) => campo('nome', e.target.value)} />
             </div>
 
             <div>
@@ -387,6 +425,7 @@ export default function AppCurriculo() {
               <input
                 id="email"
                 className="field-input"
+                disabled={carregando}
                 type="email"
                 placeholder="seu.email@exemplo.com"
                 value={form.email}
@@ -399,13 +438,13 @@ export default function AppCurriculo() {
                 <label className="field-label" htmlFor="telefone">
                   Telefone (com DDD)
                 </label>
-                <input id="telefone" className="field-input" type="text" required value={form.telefone} onChange={(e) => campo('telefone', e.target.value)} />
+                <input id="telefone" className="field-input" disabled={carregando} type="text" required value={form.telefone} onChange={(e) => campo('telefone', e.target.value)} />
               </div>
               <div>
                 <label className="field-label" htmlFor="endereco">
                   Cidade/Estado
                 </label>
-                <input id="endereco" className="field-input" type="text" required value={form.endereco} onChange={(e) => campo('endereco', e.target.value)} />
+                <input id="endereco" className="field-input" disabled={carregando} type="text" required value={form.endereco} onChange={(e) => campo('endereco', e.target.value)} />
               </div>
             </div>
 
@@ -420,6 +459,7 @@ export default function AppCurriculo() {
               <input
                 id="objetivo"
                 className="field-input"
+                disabled={carregando}
                 type="text"
                 placeholder="Ex: Auxiliar de Produção, Ajudante Geral..."
                 required
@@ -435,6 +475,7 @@ export default function AppCurriculo() {
               <textarea
                 id="habilidades"
                 className="field-input"
+                disabled={carregando}
                 rows={3}
                 placeholder="Ex: Solda básica, uso de ferramentas, eletricidade, organização..."
                 value={form.habilidades}
@@ -473,6 +514,7 @@ export default function AppCurriculo() {
               <input
                 id="formacao"
                 className="field-input"
+                disabled={carregando}
                 type="text"
                 placeholder="Ex: Ensino Médio Completo"
                 value={form.formacao}
@@ -507,6 +549,7 @@ export default function AppCurriculo() {
               <input
                 id="diferenciais"
                 className="field-input"
+                disabled={carregando}
                 type="text"
                 placeholder="Ex: Disponibilidade de horário, transporte próprio..."
                 value={form.diferenciais}
@@ -521,7 +564,7 @@ export default function AppCurriculo() {
               <label className="field-label" htmlFor="modelo">
                 Modelo de IA
               </label>
-              <select id="modelo" className="field-input" value={modelo} onChange={(e) => setModelo(e.target.value)}>
+              <select id="modelo" className="field-input" disabled={carregando} value={modelo} onChange={(e) => setModelo(e.target.value)}>
                 {modelos.map((opcao) => (
                   <option key={opcao.id} value={opcao.id}>
                     {opcao.label}
@@ -536,8 +579,8 @@ export default function AppCurriculo() {
             <button type="submit" className="btn btn-primary" disabled={carregando}>
               <span>{carregando ? 'Gerando currículo...' : 'Criar meu currículo'}</span><Icone nome="arrow" />
             </button>
-            <button type="button" className="btn btn-outline" onClick={limparDados}>
-              Limpar dados salvos
+            <button type="button" className="btn btn-outline" onClick={solicitarNovoAtendimento}>
+              Novo atendimento
             </button>
             </section>
           </form>
@@ -546,12 +589,7 @@ export default function AppCurriculo() {
           perguntas={perguntas}
           respostas={respostas}
           bloqueado={carregando}
-          onResposta={(pergunta, resposta) =>
-            setRespostas((atual) => {
-              const outras = atual.filter((item) => item.pergunta !== pergunta);
-              return resposta.trim() ? [...outras, { pergunta, resposta }] : outras;
-            })
-          }
+          onResposta={responderPergunta}
           onRefinar={refinar}
           onManter={() => {
             setPerguntas([]);
@@ -566,7 +604,7 @@ export default function AppCurriculo() {
             <div className="summary-top"><span>SEU CURRÍCULO</span><span className="summary-logo"><Image src={logoProntoPraVaga} alt="Pronto pra Vaga" /></span></div>
             <h2>Uma página.<br />Muitas possibilidades.</h2>
             <p className="summary-description">Sua experiência merece uma boa apresentação.</p>
-            <div className="paper-stage" aria-hidden="true"><div className="paper-shadow" /><div className="paper-preview"><div className="paper-name">{form.nome.trim() || 'Seu nome aqui'}</div><div className="paper-contact" /><div className="paper-rule" /><div className="paper-title">{form.objetivo.trim() || 'Seu próximo objetivo'}</div><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">EXPERIÊNCIA PROFISSIONAL</div><div className="paper-line" /><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">HABILIDADES E FORMAÇÃO</div><div className="paper-line" /><div className="paper-line short" /></div><span className="paper-badge">Formato A4 <Icone nome="check" /></span></div>
+            <div className="paper-stage" aria-hidden="true"><div className="paper-preview"><div className="paper-name">{form.nome.trim() || 'Seu nome aqui'}</div><div className="paper-contact" /><div className="paper-rule" /><div className="paper-title">{form.objetivo.trim() || 'Seu próximo objetivo'}</div><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">EXPERIÊNCIA PROFISSIONAL</div><div className="paper-line" /><div className="paper-line" /><div className="paper-line short" /><div className="paper-label">HABILIDADES E FORMAÇÃO</div><div className="paper-line" /><div className="paper-line short" /></div><span className="paper-badge">Formato A4 <Icone nome="check" /></span></div>
             <div className="summary-progress"><div><span>Dados essenciais</span><strong>{preenchidos} de 4</strong></div><progress max="100" value={percentual} aria-label="Preenchimento dos dados essenciais" /></div>
             <ul className="summary-checklist">{[['Seu nome', form.nome], ['Telefone para contato', form.telefone], ['Cidade e estado', form.endereco], ['Vaga pretendida', form.objetivo]].map(([rotulo, valor]) => <li key={rotulo} className={valor.trim() ? 'complete' : ''}><span className="check-circle">{valor.trim() ? <Icone nome="check" /> : null}</span>{rotulo}</li>)}</ul>
             <div className="summary-bottom"><Icone nome="lock" /><span>Sem cadastro. Você no controle.</span></div>
@@ -638,7 +676,6 @@ export default function AppCurriculo() {
           ) : null}
         </div>
       </div>
-      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><span className="footer-slogan">Menos barreiras. Mais oportunidades.</span><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
           </main>
         </div>
       </div>
@@ -646,6 +683,19 @@ export default function AppCurriculo() {
 
 
       {curriculo ? <div id="resultado"><FolhaCurriculo curriculo={curriculo} folhaRef={folhaRef} onAjuste={registrarAjuste} /></div> : null}
+
+      <div className="workspace workspace-footer-shell no-print">
+      <footer className="workspace-footer"><span className="footer-brand">pronto pra vaga.</span><a className="footer-github" href="https://github.com/gabrielmarques23/pronto-pra-vaga" target="_blank" rel="noopener noreferrer">GitHub</a><span className="footer-credit">Desenvolvido pelo Time de Tecnologia - Departamento de Governo e Planejamento</span></footer>
+      </div>
+
+      <dialog className="novo-atendimento-dialog no-print" ref={novoAtendimentoRef} aria-labelledby="novo-atendimento-titulo" aria-describedby="novo-atendimento-descricao">
+        <h2 id="novo-atendimento-titulo">Iniciar novo atendimento?</h2>
+        <p id="novo-atendimento-descricao">Os dados preenchidos, as respostas e o currículo deste atendimento serão removidos. Essa ação não pode ser desfeita.</p>
+        <div className="field-actions">
+          <button type="button" className="btn btn-outline" ref={cancelarNovoRef} onClick={() => novoAtendimentoRef.current?.close()}>Continuar atendimento atual</button>
+          <button type="button" className="btn btn-primary" onClick={iniciarNovoAtendimento}>Iniciar novo atendimento</button>
+        </div>
+      </dialog>
 
       <div className={'notificacao' + (notificacao ? ' visivel' : '')} role="status" aria-live="polite" aria-atomic="true">
         {notificacao}

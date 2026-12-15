@@ -31,7 +31,10 @@ export const limites = {
   cursos: 4,
   diferenciais: 4,
   pontosAtencao: 6,
-  perguntas: 6
+  perguntas: 6,
+  respostasHistorico: 36,
+  caracteresPergunta: 400,
+  caracteresResposta: 600
 };
 
 export const chavesArmazenamento = {

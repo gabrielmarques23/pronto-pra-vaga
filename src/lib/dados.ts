@@ -14,8 +14,8 @@ const cortes = {
   periodo: 60,
   curso: 160,
   item: 300,
-  pergunta: 400,
-  resposta: 600
+  pergunta: limites.caracteresPergunta,
+  resposta: limites.caracteresResposta
 };
 
 export function dividirLinhas(valor: string): string[] {
@@ -120,12 +120,42 @@ export function sanitizarDados(bruto: unknown): DadosGeracao {
   };
 }
 
+/** Histórico independente das seis perguntas que podem aparecer em cada rodada. */
 export function sanitizarRespostas(bruto: unknown): RespostaPergunta[] {
-  return (Array.isArray(bruto) ? bruto : [])
-    .slice(0, limites.perguntas)
-    .map((item) => {
-      const resposta = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      return { pergunta: texto(resposta.pergunta, cortes.pergunta), resposta: texto(resposta.resposta, cortes.resposta) };
-    })
-    .filter((item) => item.pergunta && item.resposta);
+  const historico = new Map<string, RespostaPergunta>();
+  for (const item of Array.isArray(bruto) ? bruto : []) {
+    const valor = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const resposta = { pergunta: texto(valor.pergunta, cortes.pergunta), resposta: texto(valor.resposta, cortes.resposta) };
+    if (!resposta.pergunta || !resposta.resposta) continue;
+    // A última resposta para a mesma pergunta prevalece; preserve as mais recentes.
+    historico.delete(resposta.pergunta);
+    historico.set(resposta.pergunta, resposta);
+    if (historico.size > limites.respostasHistorico) historico.delete(historico.keys().next().value!);
+  }
+  return [...historico.values()];
+}
+
+/** A pergunta exibida e a chave do histórico precisam ser exatamente iguais. */
+export function normalizarPerguntas(perguntas: string[]): string[] {
+  return [...new Set(perguntas.map((pergunta) => pergunta.trim().slice(0, limites.caracteresPergunta)).filter(Boolean))]
+    .slice(0, limites.perguntas);
+}
+
+export function atualizarResposta(
+  historico: RespostaPergunta[], pergunta: string, resposta: string
+): { respostas: RespostaPergunta[]; limiteAtingido: boolean } {
+  const chave = pergunta.trim().slice(0, limites.caracteresPergunta);
+  const existentes = historico.filter((item) => item.pergunta !== chave);
+  if (!resposta.trim()) return { respostas: existentes, limiteAtingido: false };
+  if (existentes.length >= limites.respostasHistorico) return { respostas: historico, limiteAtingido: true };
+  return {
+    respostas: [...existentes, { pergunta: chave, resposta: resposta.slice(0, limites.caracteresResposta) }],
+    limiteAtingido: false
+  };
+}
+
+export function formularioTemDados(formulario: Formulario): boolean {
+  const campos = [formulario.nome, formulario.email, formulario.telefone, formulario.endereco,
+    formulario.objetivo, formulario.habilidades, formulario.formacao, formulario.diferenciais];
+  return campos.some((valor) => valor.trim()) || [...formulario.experiencias, ...formulario.cursos].some((linha) => !linhaEmBranco(linha));
 }
